@@ -2,6 +2,7 @@ from collections import Counter
 from dataclasses import asdict
 
 from ..events.service import details, parse
+from ..migrations.reconcile import build_migrations
 from .reconcile import duplicates_for, group, make_interval, render
 
 
@@ -17,8 +18,10 @@ def reconstruct(chunks):
                              'source': sorted((event.begin, event.end) for event in history.values())})
         else:
             intervals.append(render(timeline))
+    rendered = details(book, None)
     return {'input': statistics, 'intervals': intervals, 'unresolved': failures,
-            'scope_collisions': duplicates_for(intervals), 'events': details(book, None)}
+            'scope_collisions': duplicates_for(intervals), 'migrations': build_migrations(rendered),
+            'events': rendered}
 
 
 def select(snapshot, batch=None, worker=None, span=None):

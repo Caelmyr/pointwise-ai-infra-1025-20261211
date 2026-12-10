@@ -83,7 +83,17 @@ def inspect_two_migrations():
     equal_bytes = len(positive) == len(wrong)
     left = reconstruct([positive])
     right = reconstruct([wrong])
-    return {'equal_bytes': equal_bytes, 'baseline_report_equal_except_bytes': left == right,
+
+    def without_token(trace):
+        baseline = {key: value for key, value in trace.items() if key != 'migrations'}
+        baseline['events'] = [{key: value for key, value in event.items() if key != 'transfer'}
+                              for event in baseline['events']]
+        return baseline
+
+    return {'equal_bytes': equal_bytes,
+            'baseline_report_equal_except_bytes': without_token(left) == without_token(right),
+            'positive_migrations': left['migrations'],
+            'wrong_transfer_migrations': right['migrations'],
             'complete_scopes': left['scope_collisions'], 'missing_intervals': left['unresolved'],
             'rejections': left['input']['rejected']}
 

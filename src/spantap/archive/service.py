@@ -1,5 +1,6 @@
 from ..events.contracts import identity
 from ..intervals.service import durations, overlaps, reconstruct, select
+from ..migrations.service import find_proof, proofs_for
 from .contracts import Case
 from .journal import CaseLog
 
@@ -38,7 +39,20 @@ class Archive:
 
     def span(self, name, batch, span):
         trace = self.read(name)['trace']
-        return {'case': name, 'batch': batch, 'span': span, 'intervals': select(trace, batch=batch, span=span)}
+        return {'case': name, 'batch': batch, 'span': span, 'intervals': select(trace, batch=batch, span=span),
+                'migrations': proofs_for(trace, batch, span)}
+
+    def migrations(self, name, batch=None, span=None):
+        trace = self.read(name)['trace']
+        return {'case': name, 'migrations': proofs_for(trace, batch, span)}
+
+    def migration_scope(self, name, worker, epoch):
+        state = self.read(name)
+        proof, leg = find_proof(state['trace'], worker, epoch)
+        if proof is None:
+            return {'case': name, 'worker': worker, 'epoch': epoch, 'migration': None}
+        return {'case': name, 'worker': worker, 'epoch': epoch, 'leg': leg, 'migration': proof,
+                'checksum': state['checksum']}
 
     def verify_history(self, name):
         clean = 0

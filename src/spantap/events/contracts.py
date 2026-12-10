@@ -22,6 +22,8 @@ class Opcode(Enum):
     STARTED = 'started'
     DONE = 'done'
     DROPPED = 'dropped'
+    MIGRATE = 'migrate'
+    ACCEPT = 'accept'
 
 
 @dataclass(frozen=True, order=True)
@@ -47,6 +49,9 @@ class Event:
     end: int
     parent: str | None = None
     note: str | None = None
+    transfer: str | None = None
+    destination: str | None = None
+    destination_epoch: int | None = None
 
     def __post_init__(self):
         clock(self.when)
@@ -58,3 +63,24 @@ class Event:
                 raise ValueError('event parent refers to itself')
         if self.note is not None and (not isinstance(self.note, str) or len(self.note.encode()) > 256):
             raise ValueError('event note exceeds size or has invalid type')
+        self._handover_fields()
+
+    def _handover_fields(self):
+        if self.transfer is not None:
+            identity(self.transfer)
+        if self.opcode is Opcode.MIGRATE:
+            if self.transfer is None:
+                raise ValueError('migrate event requires a transfer token')
+            if identity(self.destination) == self.key.worker:
+                raise ValueError('migration destination cannot be the origin worker')
+            if type(self.destination_epoch) is not int or not 1 <= self.destination_epoch <= 2**31 - 1:
+                raise ValueError('migrate event requires a destination epoch')
+        elif self.opcode is Opcode.ACCEPT:
+            if self.transfer is None:
+                raise ValueError('accept event requires a transfer token')
+            if self.destination is not None or self.destination_epoch is not None:
+                raise ValueError('accept event cannot name a destination')
+        elif self.transfer is not None and self.opcode is not Opcode.DONE:
+            raise ValueError('transfer token only belongs to handover events')
+        elif self.destination is not None or self.destination_epoch is not None:
+            raise ValueError('destination fields only belong to migrate events')

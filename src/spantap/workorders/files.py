@@ -15,6 +15,12 @@ class DispatchBook:
                 evidence TEXT NOT NULL,
                 return_value TEXT
             )''')
+            conn.execute('''CREATE TABLE IF NOT EXISTS rejected_returns(
+                attempt INTEGER PRIMARY KEY AUTOINCREMENT,
+                incident TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                reason TEXT NOT NULL
+            )''')
 
     @contextmanager
     def edit(self):
@@ -30,6 +36,20 @@ class DispatchBook:
             if stored.reference() != order.reference():
                 raise ValueError('work order belongs to another trace snapshot')
             return self._document(stored, returned)
+
+    def reject(self, incident, observation, reason):
+        payload = json.dumps(asdict(observation), sort_keys=True)
+        with self.edit() as conn:
+            cursor = conn.execute('INSERT INTO rejected_returns(incident,payload,reason) VALUES (?,?,?)',
+                                  (incident, payload, reason))
+            return cursor.lastrowid
+
+    def rejected(self, incident):
+        with closing(sqlite3.connect(self.location)) as conn:
+            rows = conn.execute('SELECT attempt,payload,reason FROM rejected_returns WHERE incident=? '
+                                'ORDER BY attempt', (incident,)).fetchall()
+        return [{'attempt': attempt, 'observation': json.loads(payload), 'reason': reason}
+                for attempt, payload, reason in rows]
 
     def submit(self, incident, observation):
         payload = json.dumps(asdict(observation), sort_keys=True)

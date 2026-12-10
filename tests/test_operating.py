@@ -76,7 +76,7 @@ class TestOperating(TestCase):
         self.assertEqual(compared['changes'][0]['changes'], {'ended': [108, 103]})
         self.assertEqual(self.command('verify', 'case')['valid_snapshots'], 2)
         self.assertEqual(self.command('report', 'case', '--checksum', first['checksum']), first)
-        self.assertEqual(self.command('worker-scope', 'case', 'target', 2)['event_count'], 1)
+        self.assertEqual(self.command('worker-scope', 'case', 'target', 2)['event_count'], 2)
         self.assertEqual(self.command('summary', 'case')['unresolved'], 1)
 
     def test_offline_time_window_and_no_source_rebinding(self):
@@ -115,6 +115,27 @@ class TestOperating(TestCase):
         self.assertEqual(self.web('POST', '/return?incident=no', {'worker': 'origin'})[0], 422)
         self.assertEqual(self.web('GET', '/tap?incident=no'), (200, {'incident': 'no', 'available': 1}))
 
+    def test_http_migration_routes_and_rejected_return_audit(self):
+        from spantap.scenarios.fixtures import migration as handover
+
+        self.capture.write_bytes(b''.join(handover()))
+        self.web('POST', '/capture?case=case', self.capture.read_bytes())
+        code, proof_page = self.web('GET', '/migration?case=case')
+        self.assertEqual(code, 200)
+        self.assertEqual(proof_page['migrations'][0]['status'], 'verified')
+        scope = {'incident': 'move', 'worker': 'target', 'epoch': 2, 'channel': 'elapsed', 'low': 100, 'high': 120}
+        self.assertEqual(self.web('POST', '/dispatch?case=case', scope)[0], 201)
+        bad = {'worker': 'target', 'epoch': 5, 'timestamp': 110, 'value': 7}
+        code, rejected = self.web('POST', '/return?incident=move', bad)
+        self.assertEqual(code, 422)
+        self.assertEqual(rejected['attempt'], 1)
+        code, audit = self.web('GET', '/returns?incident=move')
+        self.assertEqual(code, 200)
+        self.assertEqual(audit['attempts'][0]['reason'], 'return came from different worker generation')
+        good = {'worker': 'target', 'epoch': 2, 'timestamp': 115, 'value': 13}
+        self.assertEqual(self.web('POST', '/return?incident=move', good)[1]['phase'], 'closed')
+        self.assertEqual(self.web('GET', '/order?incident=move')[1]['migration_leg'], 'target')
+
     def test_http_original_snapshot_can_be_addressed_after_second_import(self):
         original = self.web('POST', '/capture?case=case', self.capture.read_bytes())[1]
         next_version = self.web('POST', '/capture?case=case', b''.join(migration()))[1]
@@ -141,7 +162,8 @@ class TestOperating(TestCase):
         self.assertIn('absent', self.command('report', 'absent', status=1)['error'])
         self.command('ingest', 'case', self.capture)
         state = self.command('span', 'case', 'wrong', 'decode')
-        self.assertEqual(state, {'case': 'case', 'batch': 'wrong', 'span': 'decode', 'intervals': []})
+        self.assertEqual(state, {'case': 'case', 'batch': 'wrong', 'span': 'decode', 'intervals': [],
+                                 'migrations': []})
         want = self.command('span', 'case', 'prefill', 'decode')
         self.assertEqual(want['intervals'][0]['run_ms'], 12)
         self.assertEqual(self.command('cases')['cases'], [{'name': 'case', 'imports': 1}])
@@ -173,6 +195,9 @@ class TestOperating(TestCase):
         self.assertTrue(snapshot['equal_bytes'])
         self.assertTrue(snapshot['baseline_report_equal_except_bytes'])
         self.assertEqual(snapshot['missing_intervals'][0]['reason'], 'missing_queue')
+        self.assertEqual(snapshot['rejections'], {})
+        self.assertEqual(snapshot['positive_migrations'][0]['status'], 'verified')
+        self.assertEqual(snapshot['wrong_transfer_migrations'][0]['status'], 'unverified')
         offset = self.capture.stat().st_size
         endings = self.command('fault-replay', offset - 1, offset)
         self.assertEqual(endings['coordinates'][0]['events'], 2)

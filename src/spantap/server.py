@@ -3,9 +3,11 @@ from urllib.parse import parse_qsl, urlsplit
 import json
 
 from .taps.contracts import Observation, Scope
+from .workorders.service import RejectedReturn
 
 LINKS = ('GET /healthz', 'GET /routes', 'POST /capture', 'GET /case',
-         'POST /dispatch', 'POST /return', 'GET /order', 'GET /tap')
+         'POST /dispatch', 'POST /return', 'GET /order', 'GET /tap',
+         'GET /migration', 'GET /returns')
 
 
 def dispatch(archive, orders, verb, route, body):
@@ -27,11 +29,18 @@ def dispatch(archive, orders, verb, route, body):
             case 'POST', '/dispatch':
                 return 201, orders.open(args['case'], Scope(**json.loads(body)))
             case 'POST', '/return':
-                return 200, orders.submit(args['incident'], Observation(**json.loads(body)))
+                try:
+                    return 200, orders.submit(args['incident'], Observation(**json.loads(body)))
+                except RejectedReturn as exc:
+                    return 422, {'error': exc.reason, 'attempt': exc.attempt, 'incident': args['incident']}
             case 'GET', '/order':
                 return 200, orders.get(args['incident'])
             case 'GET', '/tap':
                 return 200, orders.pool.status(args['incident'])
+            case 'GET', '/migration':
+                return 200, archive.migrations(args['case'], args.get('batch'), args.get('span'))
+            case 'GET', '/returns':
+                return 200, orders.rejected_returns(args['incident'])
         return 404, {'error': 'route not found'}
     except KeyError as exc:
         return 404, {'error': str(exc)}

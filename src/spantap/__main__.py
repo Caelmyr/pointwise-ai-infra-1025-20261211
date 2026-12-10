@@ -35,6 +35,14 @@ def options():
     span.add_argument('case')
     span.add_argument('batch')
     span.add_argument('span')
+    handover = command.add_parser('handover')
+    handover.add_argument('case')
+    handover.add_argument('--batch')
+    handover.add_argument('--span')
+    leg = command.add_parser('handover-scope')
+    leg.add_argument('case')
+    leg.add_argument('worker')
+    leg.add_argument('epoch', type=int)
     window = command.add_parser('window')
     window.add_argument('case')
     window.add_argument('worker')
@@ -57,6 +65,8 @@ def options():
         submit.add_argument('value', help='JSON string or integer')
     for name in ('order', 'tap', 'evidence'):
         command.add_parser(name).add_argument('incident')
+    rejected = command.add_parser('returns')
+    rejected.add_argument('incident')
     feed = command.add_parser('feed')
     feed.add_argument('--after', type=int, default=0)
     command.add_parser('demo')
@@ -135,6 +145,10 @@ def view(op):
             return archive.list_cases(op.after)
         case 'span':
             return archive.span(op.case, op.batch, op.span)
+        case 'handover':
+            return archive.migrations(op.case, op.batch, op.span)
+        case 'handover-scope':
+            return archive.migration_scope(op.case, op.worker, op.epoch)
         case 'window':
             return archive.window(op.case, op.worker, op.begin, op.end)
         case 'occupancy':
@@ -157,6 +171,8 @@ def view(op):
             return pool.status(op.incident)
         case 'evidence':
             return orders.show_evidence(op.incident)
+        case 'returns':
+            return orders.rejected_returns(op.incident)
         case 'diagnosis':
             return orders.diagnose(op.incident)
         case 'tap-usage':

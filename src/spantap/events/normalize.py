@@ -17,13 +17,16 @@ class EventBook:
         try:
             category = Opcode(raw['op'])
             key = Key(raw['batch'], raw['worker'], raw['span'], raw['epoch'])
-            event = Event(key, category, raw['at'], item.begin, item.end, raw.get('parent'), raw.get('note'))
+            event = Event(key, category, raw['at'], item.begin, item.end, raw.get('parent'), raw.get('note'),
+                          raw.get('transfer'), raw.get('destination'), raw.get('destination_epoch'))
         except KeyError as exc:
             raise ValueError(f'missing field {exc.args[0]}') from exc
         index = key, category
         current = self.unique.get(index)
         if current is not None:
-            if (current.when, current.parent, current.note) != (event.when, event.parent, event.note):
+            if (current.when, current.parent, current.note, current.transfer, current.destination,
+                    current.destination_epoch) != (event.when, event.parent, event.note, event.transfer,
+                                                   event.destination, event.destination_epoch):
                 raise ValueError('conflicting_event')
             self.replayed += 1
             return None

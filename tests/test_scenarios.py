@@ -34,7 +34,16 @@ class TestScenarios(TestCase):
         self.assertTrue(observed['equal_bytes'])
         self.assertTrue(observed['baseline_report_equal_except_bytes'])
         self.assertEqual(len(observed['missing_intervals']), 1)
-        self.assertEqual(observed['rejections'], {"'migrate' is not a valid Opcode": 1, "'accept' is not a valid Opcode": 1})
+        self.assertEqual(observed['rejections'], {})
+        positive, wrong = observed['positive_migrations'], observed['wrong_transfer_migrations']
+        self.assertEqual([proof['status'] for proof in positive], ['verified'])
+        self.assertEqual(positive[0]['target']['run_ms'], 13)
+        self.assertEqual(positive[0]['target']['done_at'], 115)
+        self.assertEqual(positive[0]['origin']['stale_local_done_at'], 103)
+        self.assertEqual([proof['status'] for proof in wrong], ['unverified'])
+        self.assertIn('transfer_token_mismatch', wrong[0]['conflicts'])
+        self.assertIsNone(wrong[0]['target']['run_ms'])
+        self.assertIsNone(wrong[0]['target']['done_at'])
 
     def test_cut_grid_detects_incomplete_tail(self):
         length = full_size_sample()['ordinary_bytes']
