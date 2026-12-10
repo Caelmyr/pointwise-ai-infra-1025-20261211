@@ -1,0 +1,10 @@
+{
+  "batch": "prefill",
+  "worker": "origin",
+  "span": "decode",
+  "epoch": 1,
+  "op": "queued",
+  "at": 92
+}
+{"batch": "prefill", "worker": "origin", "span": "decode", "epoch": 1, "op": "started", "at": 96}
+{"batch": "prefill", "worker": "origin", "span": "decode", "epoch": 1, "op": "done", "at": 108, "note": "批次 JSON {\"x\":\"a\\b\"}\n已结束"}

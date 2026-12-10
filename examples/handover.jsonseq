@@ -1,0 +1,17 @@
+{"batch": "prefill", "worker": "origin", "span": "decode", "epoch": 1, "op": "queued", "at": 92}
+{"batch": "prefill", "worker": "origin", "span": "decode", "epoch": 1, "op": "started", "at": 96}
+{
+  "batch": "prefill",
+  "worker": "origin",
+  "span": "decode",
+  "epoch": 1,
+  "op": "migrate",
+  "at": 100,
+  "note": "转移\\\"标记",
+  "transfer": "sw-17",
+  "destination": "target",
+  "destination_epoch": 2
+}
+{"batch": "prefill", "worker": "target", "span": "decode", "epoch": 2, "op": "accept", "at": 102, "transfer": "sw-17"}
+{"batch": "prefill", "worker": "origin", "span": "decode", "epoch": 1, "op": "done", "at": 103, "transfer": "sw-17"}
+{"batch": "prefill", "worker": "target", "span": "decode", "epoch": 2, "op": "done", "at": 115, "transfer": "sw-17"}

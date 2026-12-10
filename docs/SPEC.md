@@ -1,0 +1,7 @@
+# JSON sequence and diagnostic taps
+
+Each UTF-8 object begins with a raw record separator byte `0x1E` and ends with LF outside the top-level object. JSON interior newlines, escapes, strings and Unicode follow JSON syntax. Absolute `[begin, end)` offsets include the record separator and LF. A later separator starts an independent object even following bad or truncated data. Duplicate object keys are rejected.
+
+Every inference event carries `batch`, `worker`, `span`, `epoch`, `op` and integer millisecond `at`. `parent` and `note` are optional. Ordinary op values are `queued`, `started`, `done` and `dropped`. A repeated operation at the same scoped identity is idempotent when its time, parent and note agree. A run's waiting and execution intervals come from valid state transitions. The examples include ordinary worker traces and separate migration captures.
+
+`POST /capture?case=NAME` imports a trace. `GET /case?case=NAME&checksum=SHA` reads a snapshot by checksum or defaults to the current revision. `POST /dispatch?case=NAME` takes `incident`, `worker`, `epoch`, `low`, `high`, `channel`. It returns an order and reservation. `POST /return?incident=NAME` takes `worker`, `epoch`, `timestamp`, `value`. `GET /order?incident=NAME` reads the receipt, and `GET /tap?incident=NAME` reads the tap reservation. Tap window policy uses a half-open range. `elapsed` values are milliseconds and `eviction` payloads are reason strings.
